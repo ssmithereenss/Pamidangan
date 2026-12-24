@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Pamidangan</title>
+<meta name="claude:search" content="Pamidangan is a 3D cartoon game of Sundanese Domba Garut ram contests, with an Indonesian interface. Pick a champion ram and arena, then play a quick match, two players, a festival tournament or training, with synthesized suling music.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+<style>
+:root{--ink:#2b1c10;--paper:#fff4dc;--gold:#f2b430;--red:#c0392b;--green:#2f7d4f}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#8fd0f0;color:var(--ink);font-family:'Baloo 2',system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:700 17px 'Baloo 2',system-ui,sans-serif;color:var(--ink);background:var(--paper);border:3px solid var(--ink);border-radius:14px;padding:9px 18px;box-shadow:0 4px 0 var(--ink);cursor:pointer}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button.main{background:var(--gold);font-size:21px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<style>
+.screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));overflow-y:auto;touch-action:pan-y}
+.screen.on{display:flex}
+h1{font-size:clamp(46px,13vw,104px);font-weight:800;color:var(--gold);line-height:1;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:0 6px 0 var(--ink)}
+h2{font-size:30px;background:var(--ink);color:var(--paper);padding:2px 22px;border-radius:30px}
+.tag{background:var(--paper);border:2px solid var(--ink);border-radius:20px;padding:2px 14px;font-weight:700;text-align:center}
+.col{display:flex;flex-direction:column;gap:12px;width:min(320px,100%)}
+.grid{display:grid;gap:10px;width:min(660px,100%);grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.card{text-align:left;line-height:1.25}
+.card small{display:block;font-weight:500;font-size:14px}
+.card.sel{background:var(--gold)}
+#jago{justify-content:flex-end}
+.roster{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.panel{background:var(--paper);border:3px solid var(--ink);border-radius:18px;padding:14px 16px;width:min(460px,100%);box-shadow:0 6px 0 rgba(43,28,16,.5)}
+.stat{display:grid;grid-template-columns:88px 1fr 28px;align-items:center;gap:8px;font-weight:700}
+.bar{height:12px;border:2px solid var(--ink);border-radius:8px;background:#fff;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--green)}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+</style>
+<section class="screen on" id="menu">
+  <h1>Pamidangan</h1>
+  <p class="tag">Seni Ketangkasan Domba Garut</p>
+  <div class="col">
+    <button class="main" data-go="cara">Mulai Tanding</button>
+    <button data-act="settings">Pengaturan</button>
+  </div>
+  <p class="tag" style="font-weight:500;font-size:13px">Sentuh tombol mana saja untuk menyalakan suling</p>
+</section>
+<section class="screen" id="cara">
+  <h2>Pilih Cara</h2>
+  <div class="grid">
+    <button class="card" data-mode="quick">Tanding Cepat<small>Satu laga lawan komputer</small></button>
+    <button class="card" data-mode="duo">Dua Pemain<small>Satu papan ketik, dua jago</small></button>
+    <button class="card" data-mode="fest">Festival<small>Menangkan 3 babak, rebut piala</small></button>
+    <button class="card" data-mode="train">Latihan<small>Belajar jurus tanpa batas waktu</small></button>
+  </div>
+  <button data-go="menu">Kembali</button>
+</section>
+<section class="screen" id="jago">
+  <h2 id="jagoTitle">Pilih Jago</h2>
+  <div style="flex:1;min-height:170px"></div>
+  <div class="roster" id="roster"></div>
+  <div class="panel" id="info"></div>
+  <div class="row"><button data-go="cara">Kembali</button><button class="main" data-act="pickJago">Pilih</button></div>
+</section>
+<section class="screen" id="arena">
+  <h2>Pilih Pamidangan</h2>
+  <div class="col" id="arenas"></div>
+  <div class="row"><button data-go="jago">Kembali</button><button class="main" data-act="pickArena">Lanjut</button></div>
+</section>
+<section class="screen" id="lore">
+  <h2 id="loreTitle"></h2>
+  <div class="panel" id="loreText" style="line-height:1.4"></div>
+  <button class="main" data-act="start">Masuk Pamidangan</button>
+</section>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;display:none}
+#hud.on{display:block}
+.side{position:absolute;top:calc(8px + env(safe-area-inset-top));width:min(38vw,300px);background:var(--paper);border:3px solid var(--ink);border-radius:14px;padding:4px 8px 7px;font-weight:700;font-size:14px;line-height:1.2}
+.side .bar{margin-top:3px}
+.side .sta i{background:var(--gold)}
+#s0{left:8px}#s1{right:8px}
+#clock{position:absolute;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-size:28px;font-weight:800;color:#fff;text-shadow:0 3px 0 var(--ink)}
+#pauseBtn{position:absolute;top:calc(78px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);pointer-events:auto;font-size:14px;padding:3px 12px}
+#shout{position:absolute;top:27%;width:100%;text-align:center;font-size:clamp(30px,9vw,62px);font-weight:800;color:var(--gold);-webkit-text-stroke:2px var(--ink);paint-order:stroke fill;text-shadow:0 4px 0 var(--ink)}
+#hint{position:absolute;left:50%;transform:translateX(-50%);top:calc(122px + env(safe-area-inset-top));width:min(440px,92%);text-align:center;background:rgba(255,244,220,.93);border:2px solid var(--ink);border-radius:12px;padding:5px 10px;font-weight:700;font-size:14px}
+#hint:empty{display:none}
+#touch{position:absolute;inset:0;display:none}
+.touch #touch{display:block}
+#stick{position:absolute;left:18px;bottom:calc(22px + env(safe-area-inset-bottom));width:128px;height:128px;border-radius:50%;background:rgba(255,244,220,.45);border:3px solid var(--ink);pointer-events:auto}
+#knob{position:absolute;left:36px;top:36px;width:50px;height:50px;border-radius:50%;background:var(--gold);border:3px solid var(--ink)}
+.tbtn{position:absolute;pointer-events:auto;border-radius:50%;width:86px;height:86px;right:18px;bottom:calc(24px + env(safe-area-inset-bottom));padding:0;font-size:16px;touch-action:none}
+#tTahan{right:114px;width:72px;height:72px;font-size:14px}
+</style>
+<div id="hud">
+  <div class="side" id="s0"></div><div id="clock"></div><div class="side" id="s1"></div>
+  <button id="pauseBtn" data-act="pause">Jeda</button>
+  <div id="hint"></div>
+  <div id="shout"></div>
+  <div id="touch"><div id="stick"><div id="knob"></div></div><button class="tbtn" id="tTahan">Tahan</button><button class="tbtn main" id="tSeruduk">Seruduk</button></div>
+</div>
+
+<style>
+.modal{background:rgba(30,18,8,.6);z-index:5}
+.modal label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:700;padding:5px 0}
+.modal select,.modal input{font:600 15px 'Baloo 2',sans-serif;max-width:60%}
+</style>
+<section class="screen modal" id="pause">
+  <h2>Jeda</h2>
+  <div class="col">
+    <button class="main" data-act="resume">Lanjutkan</button>
+    <button data-act="rematch">Tanding Ulang</button>
+    <button data-act="settings">Pengaturan</button>
+    <button data-act="exit">Keluar</button>
+  </div>
+</section>
+<section class="screen modal" id="settings">
+  <h2>Pengaturan</h2>
+  <div class="panel">
+    <label>Musik suling<input type="range" id="optMusic" min="0" max="1" step="0.05" value="0.6"></label>
+    <label>Efek suara<input type="range" id="optSfx" min="0" max="1" step="0.05" value="0.8"></label>
+    <label>Kesulitan<select id="optDiff"><option value="0">Santai</option><option value="1" selected>Sedang</option><option value="2">Jawara</option></select></label>
+    <label>Tombol sentuh<select id="optTouch"><option value="auto">Otomatis</option><option value="on">Tampil</option><option value="off">Sembunyi</option></select></label>
+    <p style="font-size:13px;line-height:1.4">Pemain 1: WASD gerak, Spasi seruduk (tahan untuk ancang-ancang), Shift kiri bertahan.<br>Pemain 2: panah gerak, Enter seruduk, Shift kanan bertahan.<br>Esc atau P: jeda.</p>
+  </div>
+  <button class="main" data-act="closeSettings">Selesai</button>
+</section>
+<section class="screen modal" id="result">
+  <h2 id="resTitle"></h2>
+  <div class="panel" id="resText" style="text-align:center"></div>
+  <div class="col"><button class="main" id="resNext" data-act="next">Babak Berikutnya</button><button data-act="rematch">Tanding Ulang</button><button data-act="exit">Keluar</button></div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), R=Math.random;
+const RAMS=[
+ {name:'Totol',str:7,mind:6,sta:7,desc:'Putih bertotol hitam. Lincah dan serba bisa.',base:'#f6efe0',mark:'#2d2620',pat:'spots',face:'#e9dcc4',horn:'#c9a56a',cloth:'#d63b2f'},
+ {name:'Riben',str:8,mind:7,sta:5,desc:'Hitam pekat, tatapan sekelam kaca riben.',base:'#2a2830',mark:'#4a4656',pat:'curls',face:'#1f1d24',horn:'#8d7a5c',cloth:'#f2b430'},
+ {name:'Sagara',str:6,mind:7,sta:9,desc:'Bercorak ombak. Napasnya panjang seperti laut.',base:'#eef3f2',mark:'#4f7f99',pat:'waves',face:'#b9cdd3',horn:'#d8bd8a',cloth:'#1f5fa8'},
+ {name:'Halimun',str:5,mind:9,sta:8,desc:'Kelabu kabut. Tenang, sukar digoyahkan.',base:'#b9bcc2',mark:'#e8eaee',pat:'mist',face:'#8d919a',horn:'#b7a58a',cloth:'#2f7d4f'},
+ {name:'Bara',str:9,mind:6,sta:5,desc:'Merah bata bersurai gelap. Serudukannya panas.',base:'#b4532a',mark:'#4a1f14',pat:'flame',face:'#8a3a20',horn:'#e0b366',cloth:'#171312'}];
+const ARENAS=[
+ {name:'Arlamba Rancabango',desc:'Tarogong Kaler, Garut. Pagi cerah berlatar Gunung Guntur.',sky:0x8fd0f0,soil:0xc99a62,grass:0x72b34a,sun:0xfff1d0},
+ {name:'Anugrah Citiis',desc:'Kaki Gunung Guntur. Senja keemasan yang meriah.',sky:0xf4ae72,soil:0xb27a4c,grass:0x6d9a43,sun:0xffc48a}];
+
+/* ---------- audio: synthesized suling, kendang, goong ---------- */
+const Snd=(()=>{let ac,mg,sg,noise,next=0,step=0,phrase=0;
+ const scale=[0,1,5,7,8,12,13,17,19], f=i=>587.33*Math.pow(2,scale[i]/12);
+ const phrases=[[5,6,5,3,-1,2,3,5],[7,6,5,-1,3,5,6,5],[3,2,1,0,-1,2,3,3],[5,7,8,7,6,5,-1,3],[2,3,5,6,5,3,2,0]];
+ function init(){ if(ac){ac.resume();return} const C=window.AudioContext||window.webkitAudioContext; if(!C)return; ac=new C();
+  mg=ac.createGain();sg=ac.createGain();mg.connect(ac.destination);sg.connect(ac.destination);vol();
+  noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=R()*2-1;
+  next=ac.currentTime+.1;setInterval(sched,120)}
+ function vol(){if(ac){mg.gain.value=+$('optMusic').value;sg.gain.value=+$('optSfx').value}}
+ function env(t,a,d,peak,out){const g=ac.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+a);g.gain.exponentialRampToValueAtTime(0.0001,t+d);g.connect(out);return g}
+ function osc(type,fr,t,d,g,to){const o=ac.createOscillator();o.type=type;o.frequency.setValueAtTime(fr,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);o.connect(g);o.start(t);o.stop(t+d+.05);return o}
+ function hiss(t,d,fr,q,peak,out){const s=ac.createBufferSource(),b=ac.createBiquadFilter();s.buffer=noise;b.type='bandpass';b.frequency.value=fr;b.Q.value=q;s.connect(b);b.connect(env(t,.01,d,peak,out));s.start(t);s.stop(t+d+.05)}
+ function suling(fr,t,d){const g=env(t,.07,d,.14,mg);const o=osc('sine',fr*.97,t,d,g);o.frequency.exponentialRampToValueAtTime(fr,t+.08);
+  const l=ac.createOscillator(),lg=ac.createGain();l.frequency.value=5.5;lg.gain.setValueAtTime(0,t);lg.gain.linearRampToValueAtTime(fr*.014,t+d*.7);l.connect(lg);lg.connect(o.frequency);l.start(t);l.stop(t+d);
+  const g2=env(t,.09,d,.022,mg);osc('triangle',fr*2,t,d,g2);hiss(t,d,fr*2,6,.035,mg)}
+ function sched(){const beat=.36;while(next<ac.currentTime+.4){const p=phrases[phrase%phrases.length],n=p[step%8];
+   if(n>=0)suling(f(n),next,step%8===7?beat*2.4:beat*1.15);
+   if(step%2===0)osc('sine',150,next,.18,env(next,.005,.18,.22,mg),70);
+   if(step%8===3||step%8===6)hiss(next+beat/2,.08,900,2,.12,mg);
+   if(step%8===0){osc('sine',98,next,2,env(next,.01,2,.2,mg));}
+   if(step%4===2)osc('triangle',f(p[0]<3?0:2)/2,next,.5,env(next,.005,.5,.09,mg));
+   next+=beat;step++;if(step%8===0){phrase++;if(phrase%5===0)next+=beat*2}}}
+ const now=()=>ac&&ac.currentTime;
+ return{init,vol,
+  clash(p){if(!ac)return;const t=now();osc('sine',190,t,.3,env(t,.004,.3,.5+p*.3,sg),45);hiss(t,.09,2200,1,.6,sg);hiss(t,.3,500,1,.3,sg)},
+  dash(){if(ac)hiss(now(),.25,600,1.5,.2,sg)},
+  embe(p){if(!ac)return;const t=now(),g=env(t,.05,.6,.12,sg),b=ac.createBiquadFilter();b.type='bandpass';b.frequency.value=900;b.connect(g);const o=osc('sawtooth',260*p,t,.6,b),l=ac.createOscillator(),lg=ac.createGain();l.frequency.value=13;lg.gain.value=22;l.connect(lg);lg.connect(o.frequency);l.start(t);l.stop(t+.6)},
+  gong(){if(!ac)return;const t=now();[110,164,221].forEach((q,i)=>osc('sine',q,t,2.2,env(t,.01,2.2,.3/(i+1),sg)))},
+  cheer(){if(ac){const t=now();hiss(t,1.2,1100,.6,.18,sg);hiss(t+.2,1,1700,1,.1,sg)}}};
+})();
+
+/* ---------- three.js setup ---------- */
+const renderer=new THREE.WebGLRenderer({canvas:$('view'),antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.shadowMap.enabled=true;
+const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(55,1,.1,300);
+const grad=new THREE.DataTexture(new Uint8Array([110,110,110,255,190,190,190,255,255,255,255,255]),3,1);grad.needsUpdate=true;
+const mats={};
+const toon=(c)=>mats[c]||(mats[c]=new THREE.MeshToonMaterial({color:c,gradientMap:grad}));
+const line=new THREE.MeshBasicMaterial({color:0x2b1c10,side:THREE.BackSide});
+function mesh(geo,mat,parent,x=0,y=0,z=0,outline){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;parent.add(m);
+ if(outline){const o=new THREE.Mesh(geo,line);o.scale.setScalar(1+outline);m.add(o)}return m}
+const ball=new THREE.SphereGeometry(1,20,16), box=new THREE.BoxGeometry(1,1,1), cyl=new THREE.CylinderGeometry(1,1,1,10), cone=new THREE.ConeGeometry(1,1,24);
+const hemi=new THREE.HemisphereLight(0xffffff,0x80603c,1.7);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff1d0,1.8);sun.position.set(10,18,8);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+Object.assign(sun.shadow.camera,{left:-16,right:16,top:16,bottom:-16});scene.add(sun);
+const RING=9.5;
+
+/* ---------- ram ---------- */
+function woolTexture(d){const c=document.createElement('canvas');c.width=512;c.height=256;const x=c.getContext('2d');let s=d.name.length*97+13;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+ x.fillStyle=d.base;x.fillRect(0,0,512,256);x.fillStyle=d.mark;x.strokeStyle=d.mark;
+ const blob=(a,b,q)=>{x.beginPath();x.arc(a,b,q,0,7);x.fill()};
+ if(d.pat==='spots')for(let i=0;i<46;i++){const a=r()*512,b=r()*256,q=6+r()*15;blob(a,b,q);blob(a+q*.7,b+q*.3,q*.6)}
+ if(d.pat==='waves'){x.lineWidth=15;for(let y=20;y<256;y+=52){x.beginPath();for(let a=0;a<=512;a+=8)x.lineTo(a,y+Math.sin(a/512*Math.PI*10)*13);x.stroke()}}
+ if(d.pat==='mist'){x.globalAlpha=.4;for(let i=0;i<90;i++)blob(r()*512,r()*256,10+r()*28);x.globalAlpha=1}
+ if(d.pat==='flame')for(let i=0;i<22;i++){const a=i*24;x.beginPath();x.moveTo(a-18,0);x.lineTo(a+8,55+r()*70);x.lineTo(a+22,0);x.fill()}
+ x.lineWidth=2;x.globalAlpha=d.pat==='curls'?.95:.16;for(let i=0;i<260;i++){x.beginPath();x.arc(r()*512,r()*256,5,0,4.5);x.stroke()}
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t}
+function makeRam(i){const d=RAMS[i],g=new THREE.Group(),body=new THREE.Group();g.add(body);
+ const wool=new THREE.MeshToonMaterial({map:woolTexture(d),gradientMap:grad}),face=toon(d.face),dark=toon('#2b1c10');
+ mesh(ball,wool,body,0,1.2,-.1,.045).scale.set(.68,.66,1.05);
+ mesh(ball,wool,body,0,1.45,.55,.045).scale.set(.53,.55,.52);
+ for(let k=0;k<14;k++){const a=k/14*Math.PI*2;mesh(ball,wool,body,Math.cos(a)*.45,1.55+Math.sin(k*2.7)*.12,-.15+Math.sin(a)*.7).scale.setScalar(.24)}
+ const cloth=mesh(new THREE.TorusGeometry(.42,.09,8,24),toon(d.cloth),body,0,1.45,.82);cloth.rotation.x=.45;
+ const bell=mesh(ball,toon('#f2c14e'),body,0,.98,.98,.15);bell.scale.setScalar(.11);
+ const head=new THREE.Group();head.position.set(0,1.72,1.05);body.add(head);
+ mesh(ball,face,head,0,0,.05,.06).scale.set(.34,.36,.4);
+ mesh(ball,face,head,0,-.17,.34,.07).scale.set(.22,.2,.3);
+ for(const s of[-1,1]){
+  mesh(ball,toon('#ffffff'),head,s*.21,.07,.34).scale.setScalar(.095);
+  mesh(ball,dark,head,s*.23,.07,.425).scale.setScalar(.05);
+  const brow=mesh(box,dark,head,s*.21,.19,.38);brow.scale.set(.2,.045,.05);brow.rotation.z=s*.35;
+  mesh(ball,dark,head,s*.08,-.14,.62).scale.setScalar(.033);
+  const ear=mesh(ball,face,head,s*.4,-.07,-.12,.1);ear.scale.set(.08,.1,.2);ear.rotation.y=s*.9;
+  // tanduk melingkar: spiral tube, tapered ring by ring
+  const pts=[];for(let k=0;k<=30;k++){const u=k/30,a=1.9-u*5.4,q=.43-u*.22;pts.push(new THREE.Vector3(s*(.2+u*.38),.14+Math.sin(a)*q-.1*u,-.12+Math.cos(a)*q))}
+  const curve=new THREE.CatmullRomCurve3(pts),geo=new THREE.TubeGeometry(curve,40,.14,10,false),p=geo.attributes.position,v=new THREE.Vector3(),c=new THREE.Vector3();
+  for(let k=0;k<p.count;k++){const u=Math.floor(k/11)/40;curve.getPointAt(u,c);v.fromBufferAttribute(p,k).sub(c).multiplyScalar(1.1-u*.85+Math.sin(u*70)*.05).add(c);p.setXYZ(k,v.x,v.y,v.z)}
+  geo.computeVertexNormals();mesh(geo,toon(d.horn),head)}
+ const legs=[];for(const[x,z]of[[-.36,.5],[.36,.5],[-.36,-.7],[.36,-.7]]){const l=new THREE.Group();l.position.set(x,.9,z);g.add(l);
+  mesh(cyl,face,l,0,-.38,0,.12).scale.set(.13,.75,.13);mesh(cyl,dark,l,0,-.81,.02).scale.set(.15,.17,.17);legs.push(l)}
+ mesh(ball,wool,body,0,1.25,-1.18,.08).scale.set(.18,.24,.2);
+ return{g,body,head,legs}}
+
+/* ---------- people and arena ---------- */
+function person(shirt,parent,x,z){const p=new THREE.Group();p.position.set(x,0,z);parent.add(p);
+ mesh(cyl,toon('#33303a'),p,0,.35,0).scale.set(.2,.7,.2);mesh(cyl,toon(shirt),p,0,1.05,0).scale.set(.3,.75,.3);
+ mesh(ball,toon('#c98f62'),p,0,1.65,0).scale.setScalar(.26);mesh(cone,toon(R()<.5?'#e3c27a':'#3b2a5a'),p,0,1.92,0).scale.set(.42,.25,.42);return p}
+let world, crowd=[];
+function banner(text,w,parent){const c=document.createElement('canvas');c.width=1024;c.height=128;const x=c.getContext('2d');x.fillStyle='#c0392b';x.fillRect(0,0,1024,128);
+ x.fillStyle='#fff4dc';x.font='800 66px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(text,512,66,990);
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return mesh(new THREE.PlaneGeometry(w,w/8),new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide}),parent)}
+function buildArena(i){const A=ARENAS[i];if(world)scene.remove(world);world=new THREE.Group();scene.add(world);crowd=[];
+ scene.background=new THREE.Color(A.sky);scene.fog=new THREE.Fog(A.sky,45,140);sun.color.set(A.sun);
+ const flat=(geo,c,y)=>{const m=mesh(geo,toon(c),world,0,y,0);m.rotation.x=-Math.PI/2;m.castShadow=false;m.receiveShadow=true;return m};
+ flat(new THREE.CircleGeometry(150,48),A.grass,-.02);flat(new THREE.CircleGeometry(RING+1,48),A.soil,0);
+ flat(new THREE.RingGeometry(3.9,4.1,48),0xf1dcb0,.01);
+ const colors=['#d63b2f','#1f5fa8','#2f7d4f','#f2b430','#fff4dc','#6b3fa0'];
+ for(let k=0;k<72;k++){const a=k/72*Math.PI*2,x=Math.sin(a)*(RING+1),z=Math.cos(a)*(RING+1);
+  mesh(cyl,toon('#c9a54f'),world,x,.55,z).scale.set(.09,1.1,.09);
+  for(const y of[.5,.95]){const r=mesh(box,toon('#b8903f'),world,Math.sin(a+.044)*(RING+1),y,Math.cos(a+.044)*(RING+1));r.scale.set(.92,.08,.08);r.rotation.y=a+.044}}
+ for(let row=0;row<3;row++)for(let k=0;k<46;k++){const a=(k+row*.5)/46*Math.PI*2+R()*.03,q=RING+2.2+row*1.4;
+  const p=person(colors[(k+row*2)%6],world,Math.sin(a)*q,Math.cos(a)*q);p.position.y=row*.35;p.scale.setScalar(.9);p.traverse(o=>o.castShadow=false);crowd.push({p,y:p.position.y,f:R()*9})}
+ for(let k=0;k<12;k++){const a=k/12*Math.PI*2+.13,x=Math.sin(a)*16,z=Math.cos(a)*16;
+  mesh(cyl,toon('#8a6a35'),world,x,2.5,z).scale.set(.08,5,.08);const f=mesh(box,toon(colors[k%4]),world,x,3.6,z);f.scale.set(.55,2.6,.05);f.rotation.y=a}
+ // saung juri
+ const s=new THREE.Group();s.position.set(0,0,-17.5);world.add(s);
+ for(const x of[-4,4])for(const z of[-1.3,1.3])mesh(cyl,toon('#8a5a2b'),s,x,2,z).scale.set(.18,4,.18);
+ mesh(box,toon('#a9713a'),s,0,1.6,0).scale.set(8.6,.3,3);
+ for(const k of[-1,1]){const r=mesh(box,toon('#4a3426'),s,0,4.6,k*1.05);r.scale.set(10,.25,2.6);r.rotation.x=k*.55}
+ const b=banner('PAMIDANGAN '+A.name.toUpperCase(),9,s);b.position.set(0,3.4,1.55);
+ // Gunung Guntur, hutan, awan
+ for(const[x,z,w,h,c]of[[5,-85,46,34,'#4f7d6a'],[-42,-90,32,21,'#5f8f7c'],[50,-80,30,18,'#5f8f7c'],[-70,35,30,17,'#4f7d6a'],[65,45,34,20,'#4f7d6a'],[0,95,40,19,'#5f8f7c']])
+  mesh(cone,toon(c),world,x,h/2-1,z).scale.set(w,h,w);
+ for(let k=0;k<80;k++){const a=R()*7,q=21+R()*22,x=Math.sin(a)*q,z=Math.cos(a)*q;mesh(cyl,toon('#6b4a2a'),world,x,1,z).scale.set(.2,2,.2);mesh(ball,toon(k%2?'#3f8a3a':'#5aa43f'),world,x,2.6,z).scale.set(1.2,1.4,1.2)}
+ for(let k=0;k<14;k++){const x=R()*140-70,z=-60-R()*20,y=22+R()*18;for(let j=0;j<3;j++)mesh(ball,toon('#ffffff'),world,x+j*2.4,y+(j===1),z).scale.set(2.6,1.5,1.5)}}
+
+/* ---------- game state ---------- */
+const G={screen:'menu',mode:'quick',arena:0,pick:[0,1],choosing:0,sel:0,round:0,opps:[],fighters:[],state:'idle',t:0,paused:false,shake:0};
+let preview=null, puffs=[];
+const keys={}, pad={x:0,y:0,hit:false,guard:false};
+
+function show(id){document.querySelectorAll('.screen').forEach(e=>e.classList.toggle('on',e.id===id));G.screen=id;$('hud').classList.toggle('on',id===null)}
+function setPreview(i){if(preview)scene.remove(preview.g);preview=i==null?null:makeRam(i);if(preview){preview.g.scale.setScalar(1.25);scene.add(preview.g)}}
+function clearFighters(){G.fighters.forEach(f=>{scene.remove(f.m.g);scene.remove(f.bobotoh)});G.fighters=[];puffs.forEach(p=>scene.remove(p.m));puffs=[];G.state='idle';G.paused=false}
+function go(id){ if(id==='jago'){G.choosing=0;openJago()}else{show(id);if(id!=='arena')setPreview(null)} }
+const stat=(n,v)=>`<div class="stat"><span>${n}</span><span class="bar"><i style="width:${v*10}%"></i></span><span>${v}</span></div>`;
+function openJago(){show('jago');$('jagoTitle').textContent=G.mode==='duo'?`Pilih Jago — Pemain ${G.choosing+1}`:'Pilih Jago';select(G.pick[G.choosing])}
+function select(i){G.sel=i;setPreview(i);const d=RAMS[i];
+ $('roster').innerHTML=RAMS.map((r,k)=>`<button class="card ${k===i?'sel':''}" data-ram="${k}">${r.name}</button>`).join('');
+ $('info').innerHTML=`<b style="font-size:22px">${d.name}</b><p>${d.desc}</p>${stat('Kekuatan',d.str)}${stat('Mental',d.mind)}${stat('Stamina',d.sta)}`}
+function drawArenas(){$('arenas').innerHTML=ARENAS.map((a,k)=>`<button class="card ${k===G.arena?'sel':''}" data-arena="${k}">${a.name}<small>${a.desc}</small></button>`).join('')}
+function openLore(){const d=RAMS[G.pick[0]],r=RAMS[G.pick[1]];
+ $('loreTitle').textContent=G.mode==='fest'?`Festival — Babak ${G.round+1} dari 3`:`${d.name} vs ${r.name}`;
+ $('loreText').innerHTML=`<p><b>${d.name}</b> bukan domba sembarangan. Sejak kecil ia dirawat bertahun-tahun: dimandikan, dipijat, diberi pakan pilihan, dan dilatih dengan sabar.</p><p style="margin:8px 0">Di mata para penggemar, jago yang sudah punya nama di pamidangan bisa dihargai puluhan hingga ratusan juta rupiah. Yang dinilai bukan hanya tenaga, tetapi juga keberanian, teknik, dan keindahan gaya.</p><p>Hari ini, <b>${r.name}</b> menunggu di seberang arena. Junjung sportivitas, jaga jagomu!</p>`;
+ setPreview(null);show('lore')}
+
+function makeFighter(idx,side,human){const d=RAMS[idx],m=makeRam(idx);scene.add(m.g);
+ const bobotoh=person(side?'#1f5fa8':'#1d1b22',scene,0,side?-8:8);
+ return{d,m,bobotoh,human,side,x:0,z:side?-4.5:4.5,dir:side?0:Math.PI,vx:0,vz:0,hp:100,sta:100,charge:0,charging:false,dash:0,power:0,stun:0,cool:0,guard:false,walk:0,score:0,ai:{t:0,act:'wait',need:.6}}}
+function startMatch(){clearFighters();setPreview(null);
+ G.fighters=[makeFighter(G.pick[0],0,true),makeFighter(G.pick[1],1,G.mode==='duo')];
+ G.state='count';G.t=G.mode==='train'?1:3;G.clock=90;G.train={move:0,charge:false,guard:false};show(null);
+ $('hint').textContent=G.mode==='train'?'':coarse()&&G.mode!=='duo'?'Stik: gerak. Tahan Seruduk lalu lepas.':G.mode==='duo'?'P1: WASD, Spasi, Shift kiri. P2: panah, Enter, Shift kanan.':'WASD gerak, tahan Spasi lalu lepas untuk menyeruduk, Shift bertahan.';
+ updateTouch();Snd.gong()}
+function shout(t,ms){$('shout').textContent=t;clearTimeout(G.sh);if(ms)G.sh=setTimeout(()=>$('shout').textContent='',ms)}
+
+/* ---------- control ---------- */
+function input(f){
+ if(f.side===1){return{x:(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0),y:(keys.ArrowDown?1:0)-(keys.ArrowUp?1:0),hit:!!(keys.Enter||keys.NumpadEnter),guard:!!keys.ShiftRight}}
+ const solo=G.mode!=='duo',k=(a,b)=>keys[a]||(solo&&keys[b]);
+ return{x:(k('KeyD','ArrowRight')?1:0)-(k('KeyA','ArrowLeft')?1:0)+pad.x,y:(k('KeyS','ArrowDown')?1:0)-(k('KeyW','ArrowUp')?1:0)+pad.y,hit:!!(k('Space','Enter')||pad.hit),guard:!!(keys.ShiftLeft||(solo&&keys.ShiftRight)||pad.guard)}}
+function think(f,o,dt){const lv=+$('optDiff').value+(G.mode==='fest'?G.round*.5:0),a=f.ai;a.t-=dt;
+ const dx=o.x-f.x,dz=o.z-f.z,dist=Math.hypot(dx,dz)||1,out={x:0,y:0,hit:false,guard:false,face:Math.atan2(dx,dz)};
+ if(G.mode==='train'){if(a.t<=0){a.act=a.act==='charge'?'wait':'charge';a.t=a.act==='charge'?1:4}
+  if(G.train.charge&&!G.train.guard&&a.act==='charge')out.hit=true;return out}
+ if(o.dash>0&&dist<4&&R()<dt*(1+lv*2.5)){a.act='guard';a.t=.5}
+ if(a.t<=0){const q=R();if(f.sta<25){a.act='rest';a.t=1.2}else if(dist<3.2){a.act='back';a.t=.4+R()*.4}else if(q<.5+lv*.12){a.act='charge';a.need=.35+R()*.55;a.t=2}else{a.act='strafe';a.side=R()<.5?-1:1;a.t=.5+R()*(1.4-lv*.3)}}
+ let mx=0,mz=0;
+ if(a.act==='back'){mx=-dx/dist;mz=-dz/dist}
+ if(a.act==='strafe'){mx=-dz/dist*a.side;mz=dx/dist*a.side}
+ if(a.act==='charge'){out.hit=f.charge<a.need;if(!out.hit&&f.charging)a.t=Math.min(a.t,.6)}
+ if(a.act==='guard')out.guard=true;
+ out.x=mx;out.y=mz;out.world=true;return out}
+function control(f,o,dt){
+ const dx=o.x-f.x,dz=o.z-f.z;let inp=f.human?input(f):think(f,o,dt);
+ let mx=inp.x,mz=inp.y;
+ if(f.human){ // gerak relatif terhadap layar
+  const fx=camDir.x,fz=camDir.z;mx=-fz*inp.x-fx*inp.y;mz=fx*inp.x-fz*inp.y}
+ const len=Math.hypot(mx,mz);if(len>1){mx/=len;mz/=len}
+ f.cool-=dt;f.stun-=dt;
+ let speed=0;
+ if(f.stun>0){f.charging=false;f.charge=0;f.guard=false}
+ else if(f.dash>0){f.dash-=dt;const v=8+f.power*8;f.x+=Math.sin(f.dir)*v*dt;f.z+=Math.cos(f.dir)*v*dt;f.walk+=dt*22;if(f.dash<=0)f.cool=.35}
+ else{
+  const want=Math.atan2(dx,dz);let diff=Math.atan2(Math.sin(want-f.dir),Math.cos(want-f.dir));f.dir+=diff*Math.min(1,dt*9);
+  f.guard=inp.guard&&f.sta>3&&!f.charging;
+  if(f.guard){f.sta-=9*dt;if(f.side===0&&G.train&&o.dash>0)G.train.guard=true}
+  if(inp.hit&&f.cool<=0&&f.sta>10){f.charging=true;f.charge=Math.min(1,f.charge+dt*(.8+f.d.mind*.06));f.sta-=8*dt;f.guard=false}
+  else if(f.charging){f.charging=false;f.power=f.charge;f.dash=.28+f.charge*.42;f.sta-=8+f.charge*10;f.charge=0;Snd.dash();if(f.side===0&&G.train&&f.power>.6)G.train.charge=true}
+  speed=(f.charging?1.5:f.guard?1.4:3.6)*len;f.x+=mx*speed*dt;f.z+=mz*speed*dt;f.walk+=speed*dt*3;
+  if(f.side===0&&G.train)G.train.move+=speed*dt;
+  if(!f.charging&&!f.guard)f.sta+=(5+f.d.sta*1.6)*dt}
+ f.sta=clamp(f.sta,0,100);
+ f.x+=f.vx*dt;f.z+=f.vz*dt;const drag=Math.exp(-dt*4);f.vx*=drag;f.vz*=drag;
+ const r=Math.hypot(f.x,f.z),lim=RING-.8;if(r>lim){f.x*=lim/r;f.z*=lim/r}}
+function hurt(f,dmg,nx,nz,push){f.hp-=dmg*(G.mode==='train'?0:.75);f.vx+=nx*push;f.vz+=nz*push;f.stun=clamp(dmg*.035-f.d.mind*.02,.08,.6);f.dash=0;f.cool=.3}
+function collide(a,b){const dx=b.x-a.x,dz=b.z-a.z,dist=Math.hypot(dx,dz)||.01,nx=dx/dist,nz=dz/dist;
+ const reach=(a.dash>0||b.dash>0)?2.9:2.1;if(dist>=reach)return;
+ const facing=(f,x,z)=>Math.sin(f.dir)*x+Math.cos(f.dir)*z>.6, ha=a.dash>0&&facing(a,nx,nz), hb=b.dash>0&&facing(b,-nx,-nz);
+ if(!ha&&!hb){if(dist<2.1){const k=(2.1-dist)/2;a.x-=nx*k;a.z-=nz*k;b.x+=nx*k;b.z+=nz*k}return}
+ const force=f=>(f.d.str*1.6+4)*(.45+f.power)*(.85+R()*.3);
+ let big=.5,msg='';
+ if(ha&&hb){const fa=force(a),fb=force(b),aw=fa>=fb,w=aw?a:b,l=aw?b:a,s=aw?1:-1;big=(a.power+b.power)/2;
+  hurt(l,8+Math.abs(fa-fb)*.6+w.power*6,nx*s,nz*s,11);hurt(w,3,-nx*s,-nz*s,6);w.score+=Math.round(5+w.power*5);msg=big>.75?'JEGER!':'Adu tanduk!'}
+ else{const h=ha?a:b,t=ha?b:a,s=ha?1:-1;big=h.power;let dmg=force(h)*.7;
+  if(t.guard&&facing(t,-nx*s,-nz*s)){dmg*=.2;t.score+=3;t.sta-=10;h.sta-=14;msg='Tertahan!';hurt(t,dmg,nx*s,nz*s,4);t.stun=0;hurt(h,1,-nx*s,-nz*s,7)}
+  else{h.score+=Math.round(3+h.power*5);msg=big>.75?'Mantap!':'Kena!';hurt(t,dmg,nx*s,nz*s,6+big*7)}
+  h.dash=0}
+ Snd.clash(big);G.shake=.15+big*.35;shout(msg,800);if(big>.6)Snd.cheer();
+ for(let i=0;i<14;i++){const m=mesh(ball,toon(i%3?'#e8c68f':'#fff4dc'),scene,(a.x+b.x)/2,1.5,(a.z+b.z)/2);m.scale.setScalar(.07+R()*.12);puffs.push({m,v:new THREE.Vector3(R()*6-3,R()*4,R()*6-3),t:.6})}}
+function finish(){const[a,b]=G.fighters;G.state='over';G.t=1.6;
+ G.winner=a.hp===b.hp?(a.score>=b.score?0:1):(a.hp>b.hp?0:1);shout('Cukup!');Snd.gong()}
+function result(){const w=G.fighters[G.winner],[a,b]=G.fighters,won=G.winner===0,fest=G.mode==='fest';
+ const champ=fest&&won&&G.round===2;
+ $('resTitle').textContent=champ?'Juara Festival!':G.mode==='duo'?`Pemain ${G.winner+1} Menang!`:won?'Menang!':'Belum Rezeki';
+ $('resText').innerHTML=`<p><b>${w.d.name}</b> unggul menurut juri. Kedua jago sehat dan kembali dirawat bobotohnya.</p><p style="margin-top:8px">Nilai gaya: ${a.d.name} ${a.score} — ${b.d.name} ${b.score}</p>${champ?'<p style="font-size:44px">🏆</p>':''}`;
+ $('resNext').style.display=fest&&won&&G.round<2?'':'none';shout('');show('result');$('hud').classList.add('on');Snd.cheer();Snd.embe(1.1)}
+
+/* ---------- update and render ---------- */
+const camPos=new THREE.Vector3(0,8,16), camLook=new THREE.Vector3(0,1,0), camDir=new THREE.Vector3(0,0,-1), v1=new THREE.Vector3(), v2=new THREE.Vector3();
+let last=performance.now(), time=0;
+function update(dt){const F=G.fighters;if(!F.length)return;const[a,b]=F;
+ if(G.state==='count'){G.t-=dt;shout(G.t>0?String(Math.ceil(G.t)):'');if(G.t<=0){G.state='fight';shout('Mimitian!',900);Snd.embe(1);setTimeout(()=>Snd.embe(.8),350)}}
+ else if(G.state==='fight'){control(a,b,dt);control(b,a,dt);collide(a,b);
+  if(G.mode==='train'){const t=G.train,c=coarse();
+   $('hint').textContent=t.move<6?`1/3 Bergerak: ${c?'geser stik':'WASD atau panah'}.`:!t.charge?`2/3 Ancang-ancang: tahan ${c?'Seruduk':'Spasi'} sampai penuh, lalu lepas.`:!t.guard?`3/3 Bertahan: saat lawan menyeruduk, tahan ${c?'tombol Tahan':'Shift'}.`:'Latihan tuntas! Lanjutkan berlatih, atau Jeda lalu Keluar.'}
+  else{G.clock-=dt;if(G.clock<80&&$('hint').textContent)$('hint').textContent='';if(a.hp<=0||b.hp<=0||G.clock<=0){a.hp=Math.max(0,a.hp);b.hp=Math.max(0,b.hp);finish()}}}
+ else if(G.state==='over'&&G.screen===null){G.t-=dt;if(G.t<=0)result()}
+ for(const f of F){const m=f.m;m.g.position.set(f.x,0,f.z);m.g.rotation.y=f.dir;
+  const moving=f.dash>0||Math.abs(f.walk-(f.pw||0))>.001;f.pw=f.walk;
+  m.legs.forEach((l,i)=>l.rotation.x=f.charging&&i===1?Math.sin(time*16)*.7:moving?Math.sin(f.walk*2+(i%3?Math.PI:0))*.55:0);
+  m.head.rotation.x=f.dash>0?.75:f.charging?.3+f.charge*.3:f.guard?.5:0;
+  m.body.position.y=moving?Math.abs(Math.sin(f.walk*2))*.08:Math.sin(time*3+f.side)*.02;
+  m.body.rotation.z=f.stun>0?Math.sin(time*30)*.09:0;
+  f.bobotoh.position.set(-8.3,0,clamp(f.z,-3.5,3.5)+(f.side?-.6:.6));f.bobotoh.lookAt(f.x,0,f.z)}
+ puffs=puffs.filter(p=>{p.t-=dt;p.v.y-=9*dt;p.m.position.addScaledVector(p.v,dt);if(p.t<=0)scene.remove(p.m);return p.t>0});
+ const bar=(f,i)=>{$('s'+i).innerHTML=`${G.mode==='duo'?'P'+(i+1)+' ':''}${f.d.name}<span style="float:right">${f.score}</span><div class="bar"><i style="width:${Math.max(0,f.hp)}%"></i></div><div class="bar sta" style="height:8px"><i style="width:${f.sta}%"></i></div>${f.charging?`<div class="bar" style="height:8px"><i style="width:${f.charge*100}%;background:var(--red)"></i></div>`:''}`};
+ bar(a,0);bar(b,1);$('clock').textContent=G.mode==='train'?'∞':Math.max(0,Math.ceil(G.clock))}
+function cameraStep(dt){const tall=camera.aspect<1;
+ if(G.fighters.length){const[a,b]=G.fighters,mx=(a.x+b.x)/2,mz=(a.z+b.z)/2,dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz)||1;
+  if(G.mode==='duo'){ // kamera samping, layar kiri = pemain 1
+   const h=(tall?17:9)+d*(tall?.9:.55);v1.set(mx+h,h*.75,mz);v2.set(mx,.8,mz)}
+  else{const back=tall?7.5:5.5,side=1.6,fx=dx/d,fz=dz/d;v1.set(a.x-fx*back-fz*side,tall?6:4.2,a.z-fz*back+fx*side);v2.set(a.x+fx*d*.6,1,a.z+fz*d*.6)}}
+ else if(preview){preview.g.rotation.y+=dt*.7;v1.set(0,tall?3.6:2.9,tall?9.5:7.2);v2.set(0,tall?.4:.5,0)}
+ else{v1.set(Math.sin(time*.12)*17,7,Math.cos(time*.12)*17);v2.set(0,1.5,0)}
+ const k=1-Math.exp(-dt*(G.fighters.length?3.5:8));camPos.lerp(v1,k);camLook.lerp(v2,k);camera.position.copy(camPos);
+ if(G.shake>0){G.shake-=dt;camera.position.x+=(R()-.5)*G.shake;camera.position.y+=(R()-.5)*G.shake}
+ camera.lookAt(camLook);camDir.subVectors(camLook,camPos).setY(0).normalize()}
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(!G.paused){time+=dt;update(dt);cameraStep(dt);crowd.forEach(c=>c.p.position.y=c.y+Math.max(0,Math.sin(time*5+c.f))*(G.shake>0?.4:.06))}
+ renderer.render(scene,camera)}
+
+/* ---------- UI wiring ---------- */
+const coarse=()=>{const v=$('optTouch').value;return v==='on'||(v==='auto'&&matchMedia('(pointer:coarse)').matches)};
+function updateTouch(){$('hud').classList.toggle('touch',coarse()&&G.mode!=='duo')}
+function pause(){if(G.screen!==null||G.state==='idle')return;G.paused=true;show('pause');$('hud').classList.add('on')}
+const acts={
+ settings(){G.from=G.screen;show('settings')},
+ closeSettings(){updateTouch();show(G.from);if(G.fighters.length)$('hud').classList.add('on')},
+ pickJago(){G.pick[G.choosing]=G.sel;if(G.mode==='duo'&&G.choosing===0){G.choosing=1;openJago();return}
+  if(G.mode!=='duo'){const others=RAMS.map((_,i)=>i).filter(i=>i!==G.sel).sort(()=>R()-.5);G.opps=others.slice(0,3);G.pick[1]=G.opps[0];G.round=0}
+  drawArenas();setPreview(null);show('arena')},
+ pickArena(){openLore()},
+ start(){startMatch()},
+ pause,resume(){G.paused=false;show(null)},
+ rematch(){startMatch()},
+ next(){G.round++;G.pick[1]=G.opps[G.round];clearFighters();openLore()},
+ exit(){clearFighters();shout('');setPreview(null);show('menu')}};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;Snd.init();b.blur();const d=b.dataset;
+ if(d.go)go(d.go);else if(d.act)acts[d.act]();else if(d.mode){G.mode=d.mode;G.choosing=0;openJago()}
+ else if(d.ram){select(+d.ram);Snd.embe(.8+d.ram*.1)}else if(d.arena){G.arena=+d.arena;buildArena(G.arena);drawArenas()}});
+addEventListener('keydown',e=>{if(e.code==='Escape'||e.code==='KeyP'){if(G.screen==='pause')acts.resume();else pause();return}
+ if(G.screen===null){keys[e.code]=true;if(/Space|Arrow|Enter/.test(e.code))e.preventDefault()}Snd.init()});
+addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;pause()});
+for(const[id,key]of[['tSeruduk','hit'],['tTahan','guard']]){const el=$(id);el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);pad[key]=true;Snd.init()});
+ for(const n of['pointerup','pointercancel','lostpointercapture'])el.addEventListener(n,()=>pad[key]=false)}
+{const st=$('stick'),kn=$('knob');let id=null;
+ const mv=e=>{if(e.pointerId!==id)return;const r=st.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/45,y=(e.clientY-r.top-r.height/2)/45;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}pad.x=x;pad.y=y;kn.style.transform=`translate(${x*36}px,${y*36}px)`};
+ const up=()=>{id=null;pad.x=pad.y=0;kn.style.transform=''};
+ st.addEventListener('pointerdown',e=>{id=e.pointerId;st.setPointerCapture(id);mv(e)});st.addEventListener('pointermove',mv);st.addEventListener('pointerup',up);st.addEventListener('pointercancel',up)}
+const opts=['optMusic','optSfx','optDiff','optTouch'];
+try{const s=JSON.parse(localStorage.getItem('pamidangan')||'{}');opts.forEach(k=>{if(s[k]!=null)$(k).value=s[k]})}catch(e){}
+opts.forEach(k=>$(k).addEventListener('input',()=>{Snd.vol();try{localStorage.setItem('pamidangan',JSON.stringify(Object.fromEntries(opts.map(o=>[o,$(o).value]))))}catch(e){}}));
+function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();buildArena(0);requestAnimationFrame(frame);
+</script>
+</body>
+</html>
